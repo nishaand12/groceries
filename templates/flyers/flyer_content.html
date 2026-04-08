@@ -1,0 +1,39 @@
+{% if error %}
+    <div class="alert alert-danger" role="alert">
+        {{ error }}
+    </div>
+{% else %}
+    <div class="flyer-content">
+        <h3>{{ publication.name }}</h3>
+        <p class="text-muted">
+            Valid from: {{ publication.valid_from_timestamp|datetime }} to {{ publication.valid_to_timestamp|datetime }}
+        </p>
+        
+        <div class="row">
+            {% for item in flyer_items %}
+                <div class="col-md-4 mb-4">
+                    <div class="card h-100">
+                        {% if item.image_url %}
+                            <img src="{{ item.image_url }}" class="card-img-top" alt="{{ item.name }}">
+                        {% endif %}
+                        <div class="card-body">
+                            <h5 class="card-title">{{ item.name }}</h5>
+                            <p class="card-text">
+                                <strong>Price:</strong> ${{ "%.2f"|format(item.price) }}<br>
+                                {% if item.unit_price %}
+                                    <strong>Unit Price:</strong> ${{ "%.2f"|format(item.unit_price) }}/{{ item.unit }}
+                                {% endif %}
+                            </p>
+                            <p class="card-text">
+                                <small class="text-muted">
+                                    SKU: {{ item.sku }}<br>
+                                    Category: {{ item.category }}
+                                </small>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+{% endif %} 

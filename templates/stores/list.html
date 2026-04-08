@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+
+{% block title %}Find Your Store - Groceries{% endblock %}
+
+{% block content %}
+    <div class="search-container">
+        <h1 class="mb-4">Find Your Store</h1>
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <select id="merchantFilter" class="form-select">
+                    <option value="">All Merchants</option>
+                    <option value="Freshco">Freshco</option>
+                    <option value="Walmart">Walmart</option>
+                </select>
+            </div>
+        </div>
+        <div class="position-relative">
+            <input type="text" 
+                   id="storeSearch" 
+                   class="form-control form-control-lg" 
+                   placeholder="Enter postal code or store name...">
+            <div id="searchResults" class="search-results"></div>
+        </div>
+    </div>
+
+    <!-- Toast for copy confirmation -->
+    <div class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body">
+                Store code copied to clipboard!
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+
+    <!-- Flyer Modal -->
+    <div class="modal fade" id="flyerModal" tabindex="-1" aria-labelledby="flyerModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="flyerModalLabel">Store Flyer</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="flyerContent">
+                        <!-- Flyer content will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <style>
+        .search-container {
+            max-width: 600px;
+            margin: 2rem auto;
+        }
+        .search-results {
+            position: absolute;
+            width: 100%;
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 1000;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            display: none;
+        }
+        .search-result-item {
+            padding: 10px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+        .search-result-item:hover {
+            background-color: #f8f9fa;
+        }
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+        .store-code-container {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+        }
+        .store-code {
+            font-family: monospace;
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #0d6efd;
+        }
+        .copy-btn {
+            padding: 2px 8px;
+            font-size: 0.9em;
+        }
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+        .flyer-item {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .flyer-item img {
+            max-width: 100%;
+            height: auto;
+            margin-bottom: 10px;
+        }
+        .price {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #28a745;
+        }
+        .original-price {
+            text-decoration: line-through;
+            color: #6c757d;
+        }
+        .sale-story {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        #flyerModal .modal-dialog {
+            max-width: 90%;
+        }
+        #flyerModal .modal-body {
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+    </style>
+
+    <script>
+        const searchInput = document.getElementById('storeSearch');
+        const merchantFilter = document.getElementById('merchantFilter');
+        const searchResults = document.getElementById('searchResults');
+        const flyerModal = new bootstrap.Modal(document.getElementById('flyerModal'));
+        const flyerContent = document.getElementById('flyerContent');
+        const toast = new bootstrap.Toast(document.querySelector('.toast'));
+        let debounceTimer;
+
+        function performSearch() {
+            const query = searchInput.value.trim();
+            const merchant = merchantFilter.value;
+            
+            if (query.length < 2) {
+                searchResults.style.display = 'none';
+                return;
+            }
+
+            debounceTimer = setTimeout(() => {
+                fetch(`/stores/search?q=${encodeURIComponent(query)}&merchant=${encodeURIComponent(merchant)}`)
+                    .then(response => response.json())
+                    .then(stores => {
+                        if (stores.length === 0) {
+                            searchResults.innerHTML = '<div class="search-result-item">No stores found</div>';
+                        } else {
+                            searchResults.innerHTML = stores.map(store => `
+                                <div class="search-result-item" 
+                                     data-store-id="${store.id}"
+                                     data-merchant-code="${store.merchant_store_code}">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div>
+                                            <strong>${store.name}</strong><br>
+                                            ${store.address}<br>
+                                            ${store.city}, ${store.province} ${store.postal_code}
+                                        </div>
+                                        <span class="badge bg-primary">${store.merchant_name}</span>
+                                    </div>
+                                    <div class="store-code-container mt-2">
+                                        <span class="store-code">${store.merchant_store_code}</span>
+                                        <button class="btn btn-sm btn-outline-secondary copy-btn ms-2" 
+                                                onclick="copyStoreCode('${store.merchant_store_code}')">
+                                            Copy Code
+                                        </button>
+                                    </div>
+                                </div>
+                            `).join('');
+                        }
+                        searchResults.style.display = 'block';
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        searchResults.innerHTML = '<div class="search-result-item">Error searching stores</div>';
+                        searchResults.style.display = 'block';
+                    });
+            }, 300);
+        }
+
+        searchInput.addEventListener('input', performSearch);
+        merchantFilter.addEventListener('change', performSearch);
+
+        function copyStoreCode(code) {
+            navigator.clipboard.writeText(code).then(() => {
+                const btn = event.target;
+                const originalText = btn.textContent;
+                btn.textContent = 'Copied!';
+                btn.classList.add('btn-success');
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.classList.remove('btn-success');
+                }, 2000);
+            }).catch(err => {
+                console.error('Failed to copy store code:', err);
+            });
+        }
+
+        searchResults.addEventListener('click', (e) => {
+            const resultItem = e.target.closest('.search-result-item');
+            if (resultItem && !e.target.classList.contains('copy-btn')) {
+                const storeId = resultItem.dataset.storeId;
+                const merchantCode = resultItem.dataset.merchantCode;
+                
+                // Store the selected store's merchant code
+                localStorage.setItem('selectedStoreCode', merchantCode);
+                
+                // Show loading state
+                flyerContent.innerHTML = '<div class="text-center"><div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div><p>Fetching flyer data...</p></div>';
+                flyerModal.show();
+                
+                // Fetch and store flyer data
+                fetch(`/stores/${merchantCode}/flyer`)
+                    .then(response => response.json())
+                    .then(data => {
+                        // Show the result message
+                        let message = '';
+                        if (data.message.includes('successfully')) {
+                            message = `
+                                <div class="alert alert-success">
+                                    <h5 class="alert-heading">Flyer Data Stored</h5>
+                                    <p>${data.message}</p>
+                                    <div class="store-code-container mt-2">
+                                        <span class="store-code">${data.store_code}</span>
+                                        <button class="btn btn-sm btn-outline-secondary copy-btn ms-2" 
+                                                onclick="copyStoreCode('${data.store_code}')">
+                                            Copy Code
+                                        </button>
+                                    </div>
+                                    <p class="mt-2">Your store code is: <strong>${data.store_code}</strong></p>
+                                    <hr>
+                                    <p class="mb-0">Now fetching flyer items...</p>
+                                </div>
+                            `;
+                        } else {
+                            message = `
+                                <div class="alert alert-info">
+                                    <h5 class="alert-heading">Flyer Status</h5>
+                                    <p>${data.message}</p>
+                                    <div class="store-code-container mt-2">
+                                        <span class="store-code">${data.store_code}</span>
+                                        <button class="btn btn-sm btn-outline-secondary copy-btn ms-2" 
+                                                onclick="copyStoreCode('${data.store_code}')">
+                                            Copy Code
+                                        </button>
+                                    </div>
+                                    <p class="mt-2">Your store code is: <strong>${data.store_code}</strong></p>
+                                </div>
+                            `;
+                        }
+                        flyerContent.innerHTML = message;
+                        
+                        // If flyer was stored successfully, fetch and store items
+                        if (data.message.includes('successfully')) {
+                            fetch(`/stores/${merchantCode}/flyer/items`)
+                                .then(response => response.json())
+                                .then(data => {
+                                    // Show the items result message
+                                    let itemsMessage = '';
+                                    if (data.message.includes('successfully')) {
+                                        itemsMessage = `
+                                            <div class="alert alert-success mt-3">
+                                                <h5 class="alert-heading">Items Stored Successfully</h5>
+                                                <p>${data.message}</p>
+                                                <hr>
+                                                <p class="mb-0">You can now view the flyer items in the database.</p>
+                                            </div>
+                                        `;
+                                    } else {
+                                        itemsMessage = `
+                                            <div class="alert alert-info mt-3">
+                                                <h5 class="alert-heading">Items Status</h5>
+                                                <p>${data.message}</p>
+                                            </div>
+                                        `;
+                                    }
+                                    flyerContent.innerHTML += itemsMessage;
+                                })
+                                .catch(error => {
+                                    console.error('Error:', error);
+                                    flyerContent.innerHTML += `
+                                        <div class="alert alert-danger mt-3">
+                                            <h5 class="alert-heading">Error Fetching Items</h5>
+                                            <p>There was an error while fetching the flyer items. Please try again later.</p>
+                                        </div>
+                                    `;
+                                });
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        flyerContent.innerHTML = `
+                            <div class="alert alert-danger">
+                                <h5 class="alert-heading">Error Fetching Flyer</h5>
+                                <p>There was an error while fetching the flyer data. Please try again later.</p>
+                            </div>
+                        `;
+                    });
+            }
+        });
+
+        // Close results when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+                searchResults.style.display = 'none';
+            }
+        });
+    </script>
+{% endblock %} 

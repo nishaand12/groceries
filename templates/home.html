@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 text-center">
+            <h1 class="display-4 mb-4">Welcome to Groceries</h1>
+            <p class="lead mb-5">Find the best deals at your local stores</p>
+            
+            <div class="row">
+                <div class="col-md-6 mb-4">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">Find Your Store</h5>
+                            <p class="card-text">Search for stores by postal code or name to view their flyers and deals.</p>
+                            <a href="{{ url_for('stores.list_stores') }}" class="btn btn-primary">Search Stores</a>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-6 mb-4">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">View Flyer</h5>
+                            <p class="card-text">Enter a store code to view their current flyer items and deals.</p>
+                            <form action="{{ url_for('stores.view_flyer_items') }}" method="GET" class="mt-3">
+                                <div class="input-group">
+                                    <input type="text" 
+                                           name="merchant_store_code" 
+                                           class="form-control" 
+                                           placeholder="Enter store code"
+                                           required>
+                                    <button type="submit" class="btn btn-primary">View Flyer</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 
